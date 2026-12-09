@@ -15,12 +15,19 @@
 //   ep 9  Analog Output "Wiring"          0 = two 2-wire strings, 1 = one 3-wire common +, 2 = one 3-wire common -
 //   ep 10 Binary Input  "USB power"
 //   ep 11 Binary Input  "Driver fault"   DRV8833 nFAULT
+// Both boards (diagnostics, read-only):
+//   ep 12 Analog Input  "Boot count"     boots since the last USB flash (NVS)
+//   ep 13 Analog Input  "Reset reason"   esp_reset_reason() of this boot (1 power-on, 3 software, 4 panic,
+//                                        5/6/7 watchdogs, 9 brownout, ...)
 // Settings + last brightness persist in NVS (namespace "fairy", kept from the old project name so settings survive an OTA update). See README.md.
 #include <math.h>
 #include <string.h>
 
 #include "driver/gpio.h"
+#include "esp_attr.h"
 #include "esp_check.h"
+#include "esp_system.h"
+#include "esp_task_wdt.h"
 #include "esp_log.h"
 #include "esp_pm.h"
 #include "esp_sleep.h"
@@ -63,6 +70,8 @@ static const char *TAG = "sld";
 #define EP_WIRING   9
 #define EP_USB      10
 #define EP_FAULT    11
+#define EP_BOOTS    12
+#define EP_RESET    13
 #define ALL_CHANNELS_MASK 0x07FFF800U   // 11..26
 #define MANUFACTURER "\x0f" "mrdarrengriffin"
 #if CONFIG_SLD_BOARD_PCB
@@ -114,7 +123,9 @@ static uint16_t         s_identify_time_attr;   // last IdentifyTime seen (start
 static TaskHandle_t       s_light_task;
 static TaskHandle_t       s_button_task;
 static TaskHandle_t       s_sense_task __attribute__((unused));
-static esp_timer_handle_t s_autooff_timer, s_led_timer, s_steer_timer, s_ota_query_timer;
+static esp_timer_handle_t s_autooff_timer, s_led_timer, s_steer_timer, s_ota_query_timer, s_wdt_timer;
+static uint32_t           s_boot_count;
+static esp_reset_reason_t s_reset_reason;
 #if CONFIG_PM_ENABLE
 static esp_pm_lock_handle_t s_pm_lock;
 #endif
@@ -203,11 +214,70 @@ static void zb_writeback_off(void *ctx) {   // an On refused (battery cut-off / 
                          EZB_ZCL_STD_MANUF_CODE, &u, false);
 }
 
+// ---- network recovery ---------------------------------------------------------------------------------------------------
+// The stack does not rejoin by itself once it loses its parent (PARENT_LOST after a whole ED timeout of failed
+// keep-alives, a parent link failure, a leave with rejoin) or when the rejoin at boot fails. Before 1.2.2 the device
+// then sat orphaned until a power cycle. Now it retries the rejoin (BDB initialization = rejoin from the network data
+// in NVS, the same path as a reboot) with exponential backoff, 1 s doubling to 5 min, forever. If the first
+// REJOIN_RESTART_AFTER attempts fail it restarts the chip once per outage (the power-cycle path, known to work); the
+// attempt count and the "already restarted" flag live in RTC memory so the backoff carries on after that restart.
+// It never leaves the network or wipes it: only a leave without rejoin (removed in ZHA) or a 5 s BOOT press does.
+#define REJOIN_FIRST_MS      1000
+#define REJOIN_MAX_MS        (5 * 60 * 1000)
+#define REJOIN_RESTART_AFTER 6
+#define RTC_MAGIC            0x5D1E7A2Bu
+static RTC_NOINIT_ATTR uint32_t s_rtc_magic, s_rtc_tries, s_rtc_restarted;   // survive esp_restart / panic, not power-on
+static int  s_rejoin_tries;
+static bool s_rejoining, s_restarted_this_outage;
+
+static void rtc_save(void) {
+  s_rtc_tries = s_rejoin_tries;
+  s_rtc_restarted = s_restarted_this_outage;
+  s_rtc_magic = RTC_MAGIC;
+}
+
 static volatile uint8_t s_retry_mode = EZB_BDB_MODE_NETWORK_STEERING;
+static void rejoin_schedule(void) {
+  const uint64_t ms = s_rejoin_tries >= 9 ? REJOIN_MAX_MS
+                                          : (uint64_t) REJOIN_FIRST_MS << s_rejoin_tries;   // 1, 2, 4 .. 256 s, then 5 min
+  s_retry_mode = EZB_BDB_MODE_INITIALIZATION;
+  esp_timer_stop(s_steer_timer);
+  esp_timer_start_once(s_steer_timer, (ms < REJOIN_MAX_MS ? ms : REJOIN_MAX_MS) * 1000ULL);
+  ESP_LOGW(TAG, "Rejoin attempt %d in %llu s", s_rejoin_tries + 1, (unsigned long long) (ms / 1000));
+}
+static void network_lost(const char *why) {   // Zigbee task
+  if (s_rejoining) return;                    // already recovering: the backoff timer is armed
+  ESP_LOGW(TAG, "Network lost (%s): rejoining with backoff", why);
+  s_rejoining = true;
+  s_joined = false;
+  rejoin_schedule();
+}
+static void network_back(void) {
+  if (s_rejoining || s_rejoin_tries) ESP_LOGI(TAG, "Back on the network after %d rejoin attempt(s)", s_rejoin_tries);
+  s_rejoining = false;
+  s_rejoin_tries = 0;
+  s_restarted_this_outage = false;
+  s_rtc_magic = 0;
+  if (s_retry_mode == EZB_BDB_MODE_INITIALIZATION) esp_timer_stop(s_steer_timer);
+}
 static void zb_retry(void *ctx) {
   (void) ctx;
-  if (s_retry_mode != EZB_BDB_MODE_NETWORK_STEERING || !ezb_bdb_dev_joined())
-    ezb_bdb_start_top_level_commissioning(s_retry_mode);
+  if (s_retry_mode == EZB_BDB_MODE_NETWORK_STEERING) {
+    if (!ezb_bdb_dev_joined()) ezb_bdb_start_top_level_commissioning(s_retry_mode);
+    return;
+  }
+  if (!s_rejoining) return;
+  if (s_rejoin_tries >= REJOIN_RESTART_AFTER && !s_restarted_this_outage) {
+    ESP_LOGW(TAG, "Rejoin failed %d times: restarting", s_rejoin_tries);
+    s_restarted_this_outage = true;
+    rtc_save();
+    esp_restart();
+  }
+  s_rejoin_tries++;
+  const ezb_err_t err = ezb_bdb_start_top_level_commissioning(EZB_BDB_MODE_INITIALIZATION);
+  if (err != EZB_ERR_NONE) ESP_LOGW(TAG, "Rejoin attempt %d not started (0x%x)", s_rejoin_tries, err);
+  // arm the next attempt now: a success (DEVICE_REBOOT ok) cancels it, so a lost or missing result signal can't stall it
+  rejoin_schedule();
 }
 static void steer_timer_cb(void *arg) { esp_zigbee_task_queue_post(zb_retry, NULL); }
 
@@ -500,12 +570,12 @@ static bool app_signal_handler(const ezb_app_signal_t *sig) {
     case EZB_BDB_SIGNAL_DEVICE_FIRST_START:
     case EZB_BDB_SIGNAL_DEVICE_REBOOT: {
       const ezb_bdb_comm_status_t st = *(ezb_bdb_comm_status_t *) ezb_app_signal_get_params(sig);
-      if (st != EZB_BDB_STATUS_SUCCESS) {
-        ESP_LOGW(TAG, "%s failed (0x%02x), retrying", ezb_app_signal_to_string(type), st);
-        s_retry_mode = EZB_BDB_MODE_INITIALIZATION;
-        esp_timer_start_once(s_steer_timer, 1000 * 1000ULL);
+      if (st != EZB_BDB_STATUS_SUCCESS) {   // rejoin (boot or recovery) failed: retry with backoff, never give up
+        ESP_LOGW(TAG, "%s failed (0x%02x)", ezb_app_signal_to_string(type), st);
+        network_lost("rejoin failed");
         break;
       }
+      network_back();
       if (ezb_bdb_is_factory_new()) {
         ESP_LOGI(TAG, "Not joined: start pairing (network steering)");
         led_pairing(true);
@@ -523,6 +593,7 @@ static bool app_signal_handler(const ezb_app_signal_t *sig) {
         ESP_LOGI(TAG, "Joined: PAN 0x%04hx, channel %d, short 0x%04hx", ezb_nwk_get_panid(),
                  ezb_nwk_get_current_channel(), ezb_nwk_get_short_address());
         s_joined = true;
+        network_back();
         led_pairing(false);
         ota_query_schedule();
         identify_flash("joined");   // paired: 3 flashes on the string
@@ -536,6 +607,15 @@ static bool app_signal_handler(const ezb_app_signal_t *sig) {
       const ezb_zdo_signal_leave_params_t *p = ezb_app_signal_get_params(sig);
       ESP_LOGW(TAG, "Left the network (type %d)", p->leave_type);
       if (p->leave_type == EZB_ZDO_LEAVE_TYPE_RESET) esp_zigbee_factory_reset();   // removed / reset: back to pairing
+      else network_lost("leave with rejoin");
+    } break;
+    case EZB_ZDO_SIGNAL_PARENT_LOST:
+      network_lost("parent lost");
+      break;
+    case EZB_NWK_SIGNAL_NETWORK_STATUS: {
+      const ezb_nwk_signal_network_status_params_t *p = ezb_app_signal_get_params(sig);
+      ESP_LOGW(TAG, "Network status 0x%02x (addr 0x%04hx)", p->status, p->network_addr);
+      if (p->status == EZB_NWK_NETWORK_STATUS_PARENT_LINK_FAILURE) network_lost("parent link failure");
     } break;
     default:
       ESP_LOGI(TAG, "Zigbee signal %s (0x%02x)", ezb_app_signal_to_string(type), type);
@@ -770,6 +850,18 @@ static ezb_af_ep_desc_t analog_output_ep(uint8_t ep_id, const char *zcl_desc, fl
   return ep;
 }
 
+// Read-only diagnostic value (Analog Input: a sensor in ZHA)
+static ezb_af_ep_desc_t analog_input_ep(uint8_t ep_id, const char *zcl_desc, float value) {
+  ezb_af_ep_config_t cfg = {.ep_id = ep_id, .app_profile_id = EZB_AF_HA_PROFILE_ID,
+                            .app_device_id = EZB_ZHA_SIMPLE_SENSOR_DEVICE_ID, .app_device_version = 0};
+  ezb_af_ep_desc_t ep = ezb_af_create_endpoint_desc(&cfg);
+  ezb_zcl_analog_input_cluster_server_config_t ai = {.out_of_service = false, .present_value = value, .status_flags = 0};
+  ezb_zcl_cluster_desc_t c = ezb_zcl_analog_input_create_cluster_desc(&ai, EZB_ZCL_CLUSTER_SERVER);
+  ezb_zcl_analog_input_cluster_desc_add_attr(c, EZB_ZCL_ATTR_ANALOG_INPUT_DESCRIPTION_ID, zcl_desc);
+  ESP_ERROR_CHECK(ezb_af_endpoint_add_cluster_desc(ep, c));
+  return ep;
+}
+
 #if CONFIG_SLD_BOARD_PCB
 static ezb_af_ep_desc_t binary_input_ep(uint8_t ep_id, const char *zcl_desc) {
   ezb_af_ep_config_t cfg = {.ep_id = ep_id, .app_profile_id = EZB_AF_HA_PROFILE_ID,
@@ -846,6 +938,9 @@ static void create_device(void) {
   ESP_ERROR_CHECK(ezb_af_device_add_endpoint_desc(dev, binary_input_ep(EP_USB, "\x09" "USB power")));
   ESP_ERROR_CHECK(ezb_af_device_add_endpoint_desc(dev, binary_input_ep(EP_FAULT, "\x0c" "Driver fault")));
 #endif
+  ESP_ERROR_CHECK(ezb_af_device_add_endpoint_desc(dev, analog_input_ep(EP_BOOTS, "\x0a" "Boot count", (float) s_boot_count)));
+  ESP_ERROR_CHECK(ezb_af_device_add_endpoint_desc(
+      dev, analog_input_ep(EP_RESET, "\x0c" "Reset reason", (float) s_reset_reason)));
 
   ezb_af_node_desc_set_manuf_code(FW_OTA_MANUF_CODE);
   ESP_ERROR_CHECK(ezb_af_device_desc_register(dev));
@@ -853,6 +948,9 @@ static void create_device(void) {
   ezb_zcl_core_action_handler_register(zcl_action_handler);
   ezb_zcl_raw_command_handler_register(raw_frame_handler);
 }
+
+static void zb_wdt_feed(void *ctx) { esp_task_wdt_reset(); }
+static void wdt_timer_cb(void *arg) { esp_zigbee_task_queue_post(zb_wdt_feed, NULL); }
 
 static void zigbee_task(void *arg) {
   esp_zigbee_config_t cfg = {
@@ -877,6 +975,10 @@ static void zigbee_task(void *arg) {
   ezb_nwk_set_rx_on_when_idle(!SLEEPY);
   create_device();
   ESP_ERROR_CHECK(esp_zigbee_start(false));
+  // Task watchdog (panics + reboots, sdkconfig.defaults): the Zigbee task is subscribed and fed through its own queue,
+  // so a stuck stack/main loop reboots the chip instead of leaving it dead until a power cycle.
+  ESP_ERROR_CHECK(esp_task_wdt_add(NULL));
+  esp_timer_start_periodic(s_wdt_timer, 10ULL * 1000000);
   esp_zigbee_launch_mainloop();
   esp_zigbee_deinit();
   vTaskDelete(NULL);
@@ -902,6 +1004,18 @@ void app_main(void) {
   s_wiring = w < WIRING_COUNT ? (board_wiring_t) w : WIRING_TWO_2WIRE;
   s_speed = fminf(4, fmaxf(0.25f, load_float("speed", 1)));
   s_autooff_h = fminf(24, fmaxf(0, load_float("autooff", 6)));
+  s_reset_reason = esp_reset_reason();
+  s_boot_count = nvs_get_u32_or("boots", 0) + 1;
+  nvs_put_u32("boots", s_boot_count);
+  // a restart during a network outage (zb_retry) keeps its rejoin backoff; anything else starts fresh
+  if (s_rtc_magic == RTC_MAGIC && s_reset_reason != ESP_RST_POWERON && s_reset_reason != ESP_RST_BROWNOUT) {
+    s_rejoin_tries = (int) s_rtc_tries;
+    s_restarted_this_outage = s_rtc_restarted;
+  } else {
+    s_rtc_magic = 0;
+  }
+  ESP_LOGI(TAG, "Boot %lu, reset reason %d, rejoin tries carried %d", (unsigned long) s_boot_count, s_reset_reason,
+           s_rejoin_tries);
   ESP_LOGI(TAG, "String lights (Zigbee) " FW_VERSION_STR " board %s: level %u, effect %d %s, speed %.2f, auto-off %.1f h, "
            "sleepy %d", BOARD_NAME, s_out[0].level, s_out[0].effect, fx_name(s_out[0].effect), s_speed, s_autooff_h,
            SLEEPY);
@@ -935,6 +1049,8 @@ void app_main(void) {
   ESP_ERROR_CHECK(esp_timer_create(&ts, &s_steer_timer));
   const esp_timer_create_args_t tq = {.callback = ota_query_timer_cb, .name = "ota_query"};
   ESP_ERROR_CHECK(esp_timer_create(&tq, &s_ota_query_timer));
+  const esp_timer_create_args_t tw = {.callback = wdt_timer_cb, .name = "wdt"};
+  ESP_ERROR_CHECK(esp_timer_create(&tw, &s_wdt_timer));
 
   xTaskCreate(light_task, "light", 4096, NULL, 6, &s_light_task);
   xTaskCreate(button_task, "button", 3072, NULL, 4, &s_button_task);

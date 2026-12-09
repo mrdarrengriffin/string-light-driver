@@ -2,8 +2,8 @@
 // Zigbee OTA file and the release metadata.
 #pragma once
 #include "sdkconfig.h"
-#define FW_VERSION_STR      "1.2.1"
-#define FW_OTA_FILE_VERSION 0x01020100   // major.minor.patch.build bytes; must increase for ZHA to offer an update
+#define FW_VERSION_STR      "1.2.2"
+#define FW_OTA_FILE_VERSION 0x01020200   // major.minor.patch.build bytes; must increase for ZHA to offer an update
 #define FW_OTA_MANUF_CODE   0x131B       // Espressif's Zigbee manufacturer code (as in the esp-zigbee-sdk OTA example)
 // Image type per board (unique within that manufacturer code), so an update never crosses boards
 #define FW_OTA_IMAGE_TYPE_DIY 0x0F01     // "string lights", hand-wired (the v1.x image type)

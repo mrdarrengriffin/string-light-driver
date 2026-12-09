@@ -7,6 +7,16 @@ workflow (`.github/workflows/firmware.yml`) uses the section below that matches 
 
 ## Unreleased
 
+**ESP32-C6 Zigbee firmware 1.2.2 (`firmware/zigbee`, both boards)**
+- Network recovery: a lost parent (`PARENT_LOST`, parent link failure) or a leave with rejoin no longer leaves the
+  device orphaned until a power cycle. It rejoins with exponential backoff (1 s doubling to 5 min, forever) and
+  restarts the chip once per outage if the first 6 attempts fail; the backoff survives that restart (RTC memory). A
+  failed rejoin at boot backs off the same way (was every 1 s). It never leaves or wipes the network by itself.
+- Task watchdog now panics and reboots (30 s); the Zigbee task is subscribed, so a hung stack reboots instead of going silent.
+- Diagnostics: new read-only endpoints 12 "Boot count" and 13 "Reset reason" (Analog Input, `esp_reset_reason()`), so
+  brownouts, panics and watchdog resets show up in HA. Existing pairings see them after re-pairing; nothing else changes.
+- Pairing, model id, manufacturer code and OTA image types are unchanged: updates over Zigbee from 1.1.x / 1.2.x.
+
 **Hardware v0.4 (designed, not built; `hardware/`, v0.3 frozen in `hardware/v0.3/`)**
 - New carrier for the Seeed **XIAO nRF54LM20A**, reflowed flat (castellated SMD, external antenna on its IPEX
   connector). Its **nPM1300** charges the LiPo, makes 3.3 V and is the fuel gauge: v0.3's BQ24072 charger, RT9080 LDO

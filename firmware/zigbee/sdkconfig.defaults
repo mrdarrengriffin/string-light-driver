@@ -25,3 +25,11 @@ CONFIG_MBEDTLS_SHA512_C=n
 CONFIG_MBEDTLS_KEY_EXCHANGE_RSA=n
 CONFIG_MBEDTLS_KEY_EXCHANGE_RSA_PSK=n
 CONFIG_MBEDTLS_KEY_EXCHANGE_ECDHE_RSA=n
+
+# Task watchdog: a hang reboots the chip instead of leaving it off the network until a power cycle (1.2.2).
+# The Zigbee task is subscribed in main.c; 30 s leaves room for OTA flash writes.
+CONFIG_ESP_TASK_WDT_EN=y
+CONFIG_ESP_TASK_WDT_INIT=y
+CONFIG_ESP_TASK_WDT_PANIC=y
+CONFIG_ESP_TASK_WDT_TIMEOUT_S=30
+CONFIG_ESP_TASK_WDT_CHECK_IDLE_TASK_CPU0=y

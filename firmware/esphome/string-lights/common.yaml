@@ -8,7 +8,7 @@
 substitutions:
   name: string-lights
   friendly_name: String Lights
-  project_version: "1.2.1"   # keep equal to firmware/zigbee/main/version.h FW_VERSION_STR (one firmware version)
+  project_version: "1.2.2"   # keep equal to firmware/zigbee/main/version.h FW_VERSION_STR (one firmware version)
   antenna: ALWAYS_OFF        # GPIO14: ALWAYS_OFF = onboard ceramic antenna, ALWAYS_ON = external U.FL antenna
 
 esphome:

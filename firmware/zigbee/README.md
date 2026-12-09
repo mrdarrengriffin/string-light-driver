@@ -9,7 +9,8 @@ ESPHome firmware in `../esphome/`.
 and releases GPIO3 in light sleep (-330 uA, see Power); v1.1.2: 3-flash Identify + join flash, manufacturer name
 `mrdarrengriffin`; **v1.2.0: board variants (`diy`, `pcb`)**, two outputs, string types, battery and USB sensing on
 the PCB; v1.2.1: renamed to String Light Driver (model ids `StringLights-C6` / `StringLights-PCB`, were
-`FairyLights-*`; manufacturer, manufacturer code and OTA image types unchanged). v1.1.x and later build in CI but are untested on hardware; the PCB build has never run on a board.
+`FairyLights-*`; manufacturer, manufacturer code and OTA image types unchanged). v1.2.2: rejoins by itself after losing its
+parent (backoff 1 s to 5 min, never gives up), task watchdog reboots on a hang, boot count + reset reason endpoints. v1.1.x and later build in CI but are untested on hardware; the PCB build has never run on a board.
 
 ## Boards
 One source, two builds (Kconfig "Board", picked by `build.sh <board>` through `sdkconfig.board.<board>`):
@@ -124,6 +125,8 @@ file version) and `project_version` in `../esphome/string-lights/common.yaml` (C
 | Auto-off hours (number) | ep 4: Analog Output, 0..24 step 0.5, default 6 | on-device timer, restarts on every On or change; 0 = never. Persisted |
 | Firmware (update) | ep 1: OTA Upgrade client | installs `.ota` files from the HA OTA folder (above) |
 | Identify (button) | ep 1: Identify | 3 flashes, see Identify |
+| Boot count (sensor) | ep 12: Analog Input | boots since the last USB flash (1.2.2; devices paired earlier show it after re-pairing) |
+| Reset reason (sensor) | ep 13: Analog Input | `esp_reset_reason()` of this boot: 1 power-on, 3 software (OTA, rejoin restart), 4 panic, 5/6/7 watchdog, 9 brownout |
 | Battery | ep 1: Power Configuration | PCB: BatteryVoltage (100 mV) + BatteryPercentageRemaining (LiPo curve, 3.3 V = 0 %), every 60 s. `diy`: unknown (0xFF) |
 
 **PCB only:**
