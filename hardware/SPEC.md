@@ -1,5 +1,8 @@
 # String Light Driver v0.4: design review package
 
+> **Superseded:** v0.4 was never ordered. The current board is [`hardware-fresh/`](../hardware-fresh/) (TPS63070 buck-boost,
+> per-output current sensing); this file is kept for reference.
+
 Open-source battery driver for low-voltage LED fairy/string lights (the kind sold with a 3xAA box), controlled over
 Zigbee (or Thread/BLE) by a Seeed XIAO nRF54LM20A. This document is self-contained for peer review: requirements,
 architecture, every block with its calculations, layout, BOM, simulations, budgets, firmware behaviour, and the list of

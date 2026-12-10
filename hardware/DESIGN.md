@@ -1,5 +1,8 @@
 # String Light Driver PCB v0.4 (XIAO nRF54LM20A, soldered flat)
 
+> **Superseded:** v0.4 was never ordered. The current board is [`hardware-fresh/`](../hardware-fresh/) (TPS63070 buck-boost,
+> per-output current sensing); this file is kept for reference.
+
 **60.0 x 24.0 mm strip** (inside the 60 x 38 x 8 mm 1S LiPo it stacks on), **4 layers** (JLC04161H-7628, 1.6 mm:
 L1 parts + signals, L2 solid GND, L3 VM / boost-input islands + a few slow GPIO runs + GND, L4 signals + GND), black
 mask, **3x M2** (both right corners + bottom left; the XIAO fills the left end). A Seeed **XIAO nRF54LM20A is reflowed

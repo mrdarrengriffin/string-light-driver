@@ -1,5 +1,9 @@
 # Reviewing the String Light Driver hardware: start here
 
+> **This page is for the previous board, v0.4, which has been superseded and will not be ordered.** The current board
+> is [`hardware-fresh/`](../../hardware-fresh/) (start with its [README](../../hardware-fresh/README.md)). Findings on
+> it are welcome through the same "Design review" issue template.
+
 Thank you for taking a look. This page is the way in for electrical engineers reviewing the v0.4 board.
 
 ## What it is
@@ -11,7 +15,7 @@ shared hardware current limit. Battery input has reverse-polarity, 2S/over-volta
 <img src="../renders/board-top.png" alt="v0.4 top render" width="640">
 
 ## Status
-- **v0.4 (this design): not built.** ERC 0, DRC 0 with schematic parity, sims pass in CI. Nothing has been measured.
+- **v0.4 (this design): superseded by `hardware-fresh/`, never built.** ERC 0, DRC 0 with schematic parity, sims pass in CI. Nothing has been measured.
 - **v0.3** (XIAO ESP32-C6 in sockets, different power path): prototypes ordered from JLCPCB, not yet tested
   ([`../v0.3/`](../v0.3/)).
 - **Hand-wired prototypes** (XIAO ESP32-C6 + DRV8833 breakout) work on ESPHome and Zigbee.
@@ -24,7 +28,7 @@ reviewed by a qualified human yet**. That is exactly why I'd value outside eyes.
 [`AI-DESIGN-REVIEW-v0.4.md`](../AI-DESIGN-REVIEW-v0.4.md) is an **AI design review (unverified)**: an AI model acting
 as a reviewer, not a qualified engineer, and not checked by a human. Treat its findings as leads, not conclusions.
 Tags like "(AI review P1)" in `SPEC.md` and `DESIGN.md` point into it. It was written against an earlier state of v0.4;
-`SPEC.md` describes the current board.
+`SPEC.md` describes the final v0.4 board.
 
 ## What we'd most like reviewed
 1. **SW3 LIGHT VOLTAGE DIP (KingTek DSHP02TSGER):** which side is ON. The silk puts OFF left / ON right; that is not

@@ -6,8 +6,9 @@ body:
   - type: markdown
     attributes:
       value: |
-        Thanks for reviewing. Start page: `hardware/review/README.md`. One finding per issue is easiest to track,
-        but a list in one issue is fine too. Please name the board version (v0.4 unless you say otherwise).
+        Thanks for reviewing. The current board is `hardware-fresh/` (start with `hardware-fresh/README.md`); v0.4
+        (`hardware/`) is superseded. One finding per issue is easiest to track, but a list in one issue is fine too.
+        Please name the board (the current board unless you say otherwise).
   - type: dropdown
     id: area
     attributes:
@@ -15,13 +16,14 @@ body:
       options:
         - Battery input (reverse polarity, 2S cut-off, PTC)
         - XIAO nRF54LM20A / nPM1300 (charging, ship mode, footprint)
-        - Boost (TPS61089, load switch, LIGHT VOLTAGE switch)
+        - Light supply (TPS2116 mux, TPS63070 buck-boost, trim / VSEL)
+        - Boost (v0.4: TPS61089, load switch, LIGHT VOLTAGE switch)
         - String driver (DRV8833, current limit, ESD)
         - Fuel gauge / current sense
         - Antenna / RF
         - Layout / stack-up / inner layers
         - Thermal
-        - BOM / parts / footprints / JLC assembly
+        - BOM / parts / footprints / assembly (Seeed Fusion, JLC)
         - Simulations
         - Documentation
         - Firmware pin map / overlay

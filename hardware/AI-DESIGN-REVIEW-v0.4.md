@@ -5,7 +5,8 @@
 >
 > It was written against an earlier state of v0.4 (square 58 x 36 mm layout, before the 4-layer strip). Several
 > findings have since been applied (P1, P4, B1/B2, D1-D3, V1: see `DESIGN.md` "Decisions"); others were not. Where
-> this file and `SPEC.md` disagree, `SPEC.md` describes the current board. Human review is what
+> this file and `SPEC.md` disagree, `SPEC.md` describes the final v0.4 board. v0.4 itself has since been superseded by
+> [`hardware-fresh/`](../hardware-fresh/) and was never ordered. Human review is what
 > [`review/README.md`](review/README.md) asks for.
 
 Prompted stance: the model was asked to act as an experienced hardware product engineer reviewing someone else's design. I didn't take earlier

@@ -1,4 +1,7 @@
-# hardware-fresh: KiCad 10 schematic of the fresh design
+# hardware-fresh: the current String Light Driver board (KiCad 10)
+
+Status: designed, not yet manufactured; firmware for this board is pending (rules below). Renders for the root README:
+`renders/` (see "Renders" below).
 
 Hierarchical schematic: root + sheets A (battery input), B1 (input switch), B2 (buck-boost), C (string driver) and D (XIAO).
 Reasoning, BOM and review drawings: `reference/fresh-design-schematics/index.html`.
@@ -50,6 +53,15 @@ kicad-cli pcb drc --severity-all -o drc.rpt string-light-driver-fresh.kicad_pcb
 ```
 Helpers: `dogbone.py` (vias off SMD pads), `nudge_via.py`, `via_spot.py`, `merge_vias.py`, `move_drag.py`
 (move parts and drag their track ends), `widen.py` (widest clean track width per segment). Renders: `render/`.
+
+### Renders
+`renders/board-top.png` / `board-bottom.png` (root README) are `kicad-cli pcb render` (KiCad 10) output with the generic
+XIAO stand-in from `../hardware/lib/3d/XIAO_nRF54LM20A_standin.wrl` copied to `lib/3d/` (not committed here); J3, L1 and
+J4 have no 3D model:
+```
+kicad-cli pcb render --side top --width 2000 --height 900 --quality high --background opaque --zoom 1.9 \
+  -o renders/board-top.png string-light-driver-fresh.kicad_pcb
+```
 
 State 2026-12-08: 0 unconnected, DRC only 4 courtyard overlaps, all intended: L1 against U1 / C4a / C18
 (tight buck-boost loop) and C9 against C15 (0402s at the DRV8833 VM pin).
