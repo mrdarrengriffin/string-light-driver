@@ -59,7 +59,7 @@ Helpers: `dogbone.py` (vias off SMD pads), `nudge_via.py`, `via_spot.py`, `merge
 XIAO stand-in from `../hardware/lib/3d/XIAO_nRF54LM20A_standin.wrl` copied to `lib/3d/` (not committed here); J3, L1 and
 J4 have no 3D model:
 ```
-kicad-cli pcb render --side top --width 2000 --height 900 --quality high --background opaque --zoom 1.9 \
+kicad-cli pcb render --side top --width 2000 --height 900 --quality high --background opaque --zoom 1.9 --use-board-stackup-colors \
   -o renders/board-top.png string-light-driver-fresh.kicad_pcb
 ```
 

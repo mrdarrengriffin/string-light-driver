@@ -15,7 +15,7 @@ FR-4 TG130, 4 layers, 60 × 24 mm, 1.6 mm, **black solder mask with white silksc
 1 oz outer / 0.5 oz inner copper, 6/6 mil, min. drill 0.2 mm, tented vias, no castellations, IPC class 2.
 Layer order: L1 F_Cu `.gtl` / L2 In1_Cu `.gl2` (solid GND) / L3 In2_Cu `.gl3` (signals + power islands) / L4 B_Cu `.gbl`.
 Stencil: 0.10 mm (TI's U1 stencil design assumes it).
-The job file (`.gbrjob`) carries the same stackup: 1 oz outer, 0.5 oz inner, ENIG, 1.6 mm, revision fresh-1.
+The job file (`.gbrjob`) carries the same stackup: 1 oz outer, 0.5 oz inner, ENIG, black mask / white silkscreen, 1.6 mm, revision fresh-1.
 
 ## Panelisation (please follow, the board is 24 mm wide)
 - Routed slots (>= 2 mm) with stamp-hole (mouse-bite) tabs. **No V-score.**
