@@ -10,7 +10,7 @@
 Not in the BOM / centroid on purpose: test pads TP1-TP11 (bare copper), mounting holes H1-H3, fiducials FID1-FID3.
 
 ## PCB settings in the quote form
-FR-4 TG130, 4 layers, 60 × 24 mm, 1.6 mm, any colour, **ENIG** (not HASL: U1's 0.25 mm pads, U3's SOT-583 and the XIAO's
+FR-4 TG130, 4 layers, 60 × 24 mm, 1.6 mm, **black solder mask with white silkscreen**, **ENIG** (not HASL: U1's 0.25 mm pads, U3's SOT-583 and the XIAO's
 46 flat underside pads need a flat finish),
 1 oz outer / 0.5 oz inner copper, 6/6 mil, min. drill 0.2 mm, tented vias, no castellations, IPC class 2.
 Layer order: L1 F_Cu `.gtl` / L2 In1_Cu `.gl2` (solid GND) / L3 In2_Cu `.gl3` (signals + power islands) / L4 B_Cu `.gbl`.
