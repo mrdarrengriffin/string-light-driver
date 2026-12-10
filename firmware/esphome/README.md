@@ -1,8 +1,8 @@
 # String lights: ESPHome firmware
 
 Wi-Fi firmware for the string-light controller: Seeed XIAO ESP32-C6 + DRV8833 driving ordinary light strings, as
-lights in Home Assistant with 24 effects. For the hand-wired build and the v0.3 PCB; the current board (v0.4, XIAO
-nRF54LM20A) has no Wi-Fi and uses the Zigbee firmware in `../zigbee-nrf/`. Simple to set up; for battery life prefer the Zigbee firmware in
+lights in Home Assistant with 24 effects. **Targets: the hand-wired build and the v0.3 PCB only.** The XIAO nRF54LM20A boards (v0.4 and the current board in
+`hardware-fresh/`) have no Wi-Fi and use the Zigbee firmware in `../zigbee-nrf/`. Simple to set up; for battery life prefer the Zigbee firmware in
 `../zigbee/` (Wi-Fi keeps the C6 at tens of mA even with the lights off). Version **1.2.1** (`project.version`).
 
 ## Boards and ready-made images

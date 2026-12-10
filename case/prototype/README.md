@@ -1,7 +1,8 @@
 # String-light controller case
 
 > **For the hand-wired prototype** (XIAO ESP32-C6 + DRV8833 breakout + loose wires), not the PCB in `hardware/`.
-> The v0.3 PCB's case is in [`../v0.3-pcb/`](../v0.3-pcb/); a v0.4 case will follow.
+> The v0.3 PCB's case is in [`../v0.3-pcb/`](../v0.3-pcb/). There is no case yet for the current board
+> ([`hardware-fresh/`](../../hardware-fresh/)).
 
 This is a parametric OpenSCAD case (`case.scad`) with two layers. The top layer holds the LiPo and the bottom layer holds the electronics.
 Outer size: **71.6 x 42.6 x 23.1 mm**. The bottom layer is 10.6 mm tall and the top layer 12.5 mm.

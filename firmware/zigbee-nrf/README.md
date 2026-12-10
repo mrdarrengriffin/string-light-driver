@@ -6,6 +6,10 @@ auto-off, identify / join = 3 flashes, Sleepy End Device, Zigbee OTA), plus the 
 voltage, state of charge from the nRF Fuel Gauge, charging, USB-C input limit) and an optional on-device **dusk
 mode** for USB-C solar panels.
 
+**Targets:** the hand-wired build (`diy`) and the v0.4 pin map (`pcb-v0.4`). **Not the current board in
+`hardware-fresh/`:** its pinout (TPS2116 / TPS63070 light supply, per-output current sense, SHPHLD button) needs a new
+variant, which is pending; the required changes and safety rules are listed in `hardware-fresh/README.md`.
+
 **Status:** v1.3.0 (`VERSION`). Builds and passes its unit tests in CI; **not yet run on hardware**. The `pcb-v0.4`
 pin map follows the final v0.4 `hardware/DESIGN.md` "Pin map" (see Boards).
 

@@ -1,7 +1,8 @@
 # String lights: Zigbee firmware
 
 Zigbee firmware for the String Light Driver (Seeed XIAO ESP32-C6 + DRV8833): the hand-wired build and the v0.3 PCB.
-The current board (v0.4, Seeed XIAO nRF54LM20A) uses `../zigbee-nrf/`. No Wi-Fi: it joins Home Assistant
+**Targets: the hand-wired build and the v0.3 PCB only.** The XIAO nRF54LM20A boards (v0.4 and the current board in
+`hardware-fresh/`) use `../zigbee-nrf/`. This firmware has no Wi-Fi: it joins Home Assistant
 through **ZHA** (or Zigbee2MQTT) as a standard dimmable light, no quirk needed. It is the low-power alternative to the
 ESPHome firmware in `../esphome/`.
 
